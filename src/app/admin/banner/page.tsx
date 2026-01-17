@@ -1,74 +1,66 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, MonitorSmartphone, Monitor, Smartphone } from "lucide-react";
+import { Plus, MonitorSmartphone } from "lucide-react";
 import BannerCard from "@/app/components/BannerCard";
 import { Banner, BannerSize } from "@/app/types/banner";
-
-// Mock data - Replace with actual API calls
-const mockBanners: Banner[] = [
-  {
-    id: "1",
-    heading: "Grand Winter Sale!",
-    description: "Get up to 50% off on winter collections",
-    ctaText: "Shop Now",
-    ctaLink: "https://example.com/winter-sale",
-    imageUrl: "/banners/winter-sale.jpg",
-    size: "desktop",
-    isActive: true,
-    createdAt: new Date("2024-01-15"),
-    updatedAt: new Date("2024-01-15"),
-  },
-  {
-    id: "2",
-    heading: "Summer Gadget Deals",
-    description: "Cool gadgets for hot summer days",
-    ctaText: "Explore Deals",
-    ctaLink: "https://example.com/summer-deals",
-    imageUrl: "/banners/summer-deals.jpg",
-    size: "mobile",
-    isActive: true,
-    createdAt: new Date("2024-02-20"),
-    updatedAt: new Date("2024-02-20"),
-  },
-  {
-    id: "3",
-    heading: "Back to School Savings",
-    description: "Everything you need for the new school year",
-    ctaText: "Learn More",
-    ctaLink: "https://example.com/school-savings",
-    imageUrl: "/banners/school-savings.jpg",
-    size: "desktop",
-    isActive: false,
-    createdAt: new Date("2024-03-10"),
-    updatedAt: new Date("2024-03-10"),
-  },
-];
+import { useGetBanner } from "@/app/Hooks/getBanner";
+import { bannerService } from "@/app/services/api/bannerService";
+import { showToast } from "@/app/lib/toast";
 
 export default function BannersPage() {
+  const { bannersList, isLoading, isError } = useGetBanner();
+
   const router = useRouter();
-  const [banners, setBanners] = useState<Banner[]>(mockBanners);
-  const [selectedSize, setSelectedSize] = useState<BannerSize | "all">("all");
+  // Use fetched banners if available, otherwise use mock data for development
+  const [banners, setBanners] = useState<Banner[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
 
-  // Filter banners based on selected size and search term
+// Update local state when fetched banners change
+const mappedBanners: Banner[] = useMemo(() => {
+  if (!bannersList) return [];
+
+  return bannersList.map((banner): Banner => ({
+    id: banner.id,
+    heading: banner.heading,
+    description: banner.description,
+    button_text: banner.button_text ?? "",
+    button_link: banner.button_link ?? "",
+    imageUrl: banner.desktop_image_url || banner.mobile_image_url,
+    size: (banner.desktop_image_url ? "desktop" : "mobile") as BannerSize,
+    isActive: true,
+    createdAt: new Date(banner.created_at),
+  }));
+}, [bannersList]);
+
+useEffect(() => {
+  setBanners(mappedBanners);
+}, [mappedBanners]);
+
+
+
+  // Filter banners based on search term
   const filteredBanners = banners.filter((banner) => {
-    const matchesSize = selectedSize === "all" || banner.size === selectedSize;
     const matchesSearch = banner.heading.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          banner.description.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesSize && matchesSearch;
+    return matchesSearch;
   });
+
 
   const handleEdit = (banner: Banner) => {
     router.push(`/admin/banner/edit/${banner.id}`);
   };
 
-  const handleDelete = (banner: Banner) => {
-    if (window.confirm(`Are you sure you want to delete "${banner.heading}"?`)) {
-      setBanners(banners.filter((b) => b.id !== banner.id));
-      // TODO: Implement API call to delete banner
-    }
+  const handleDelete = async (banner: Banner) => {
+      try {
+        await bannerService.delete(banner.id.toString());
+        setBanners(banners.filter((b) => b.id !== banner.id));
+        showToast.success('Banner deleted successfully');
+      } catch (error) {
+        console.error('Failed to delete banner:', error);
+        showToast.error('Failed to delete banner. Please try again.');
+      }
   };
 
   const handleToggleStatus = (banner: Banner) => {
@@ -78,6 +70,8 @@ export default function BannersPage() {
     setBanners(updatedBanners);
     // TODO: Implement API call to update banner status
   };
+
+
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">
@@ -99,32 +93,7 @@ export default function BannersPage() {
           </div>
         </div>
 
-        {/* Filter Tabs */}
-        <div className="mb-6">
-          <div className="flex items-center gap-2 bg-white rounded-xl p-1 border border-gray-200 w-fit">
-            <button
-              onClick={() => setSelectedSize("all")}
-              className={`px-4 py-2 rounded-lg flex items-center gap-2 transition-colors ${selectedSize === "all" ? "bg-black text-white" : "text-gray-600 hover:bg-gray-50"}`}
-            >
-              <MonitorSmartphone size={18} />
-              All Banners
-            </button>
-            <button
-              onClick={() => setSelectedSize("desktop")}
-              className={`px-4 py-2 rounded-lg flex items-center gap-2 transition-colors ${selectedSize === "desktop" ? "bg-black text-white" : "text-gray-600 hover:bg-gray-50"}`}
-            >
-              <Monitor size={18} />
-              Desktop
-            </button>
-            <button
-              onClick={() => setSelectedSize("mobile")}
-              className={`px-4 py-2 rounded-lg flex items-center gap-2 transition-colors ${selectedSize === "mobile" ? "bg-black text-white" : "text-gray-600 hover:bg-gray-50"}`}
-            >
-              <Smartphone size={18} />
-              Mobile
-            </button>
-          </div>
-        </div>
+
 
         {/* Search and Stats */}
         <div className="mb-6 flex items-center justify-between">
@@ -134,7 +103,7 @@ export default function BannersPage() {
               placeholder="Search banners..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full px-4 py-3 pl-10 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
+              className="w-full px-4 py-3 pl-10 bg-white border border-gray-300 rounded-lg focus:outline-none  focus:ring-black focus:border-transparent"
             />
             <div className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
               🔍
@@ -149,15 +118,24 @@ export default function BannersPage() {
         {/* Banners Grid */}
         {filteredBanners.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {filteredBanners.map((banner) => (
-              <BannerCard
-                key={banner.id}
-                banner={banner}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-                onToggleStatus={handleToggleStatus}
-              />
-            ))}
+            {filteredBanners.map((banner) => {
+              // Find the original banner data with both URLs
+              const originalBanner = bannersList?.find(b => b.id === banner.id);
+              return (
+                <BannerCard
+                  key={banner.id}
+                  banner={banner}
+                  bannerData={{
+                    heading: originalBanner?.heading || banner.heading,
+                    desktop_image_url: originalBanner?.desktop_image_url || '',
+                    mobile_image_url: originalBanner?.mobile_image_url || '',
+                  }}
+                  onEdit={handleEdit}
+                  onDelete={handleDelete}
+                  onToggleStatus={handleToggleStatus}
+                />
+              );
+            })}
           </div>
         ) : (
           <div className="text-center py-12 bg-white rounded-xl border border-gray-200">
@@ -168,12 +146,6 @@ export default function BannersPage() {
             <p className="text-gray-600 mb-6">
               {searchTerm ? "Try a different search term" : "Get started by creating your first banner"}
             </p>
-            <button
-              onClick={() => router.push("/admin/banner/new")}
-              className="bg-black text-white px-6 py-3 rounded-lg hover:bg-gray-800 transition-colors"
-            >
-              Create First Banner
-            </button>
           </div>
         )}
 

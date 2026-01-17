@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import BannerForm from "@/app/components/BannerForm";
 import PageHeader from "@/app/components/PageHeader";
 import { bannerService } from "@/app/services/api/bannerService";
+import toast from "react-hot-toast";
 
 export default function NewBannerPage() {
   const router = useRouter();
@@ -15,6 +16,7 @@ export default function NewBannerPage() {
     try {
       const response = await bannerService.create(formData);
       if (response) {
+        toast.success("Banner uploaded successfully");
         router.push("/admin/banner");
       } else {
         throw new Error("Failed to create banner");

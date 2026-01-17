@@ -5,8 +5,13 @@ import { useEffect, useState } from "react";
 export default function AdminLoading() {
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState("Initializing...");
+  const [waveHeights, setWaveHeights] = useState<number[]>([]);
 
   useEffect(() => {
+    // Generate wave heights on client side
+    const heights = [...Array(8)].map(() => 20 + Math.random() * 60);
+    setWaveHeights(heights);
+
     const timer = setInterval(() => {
       setProgress((prev) => (prev >= 100 ? 100 : prev + Math.random() * 12));
     }, 400);
@@ -53,8 +58,8 @@ export default function AdminLoading() {
             
             {/* Subtle Sound Wave Animation in Background of Card */}
             <div className="absolute bottom-0 left-0 right-0 flex items-end justify-center gap-1 opacity-20 h-12">
-               {[...Array(8)].map((_, i) => (
-                 <div key={i} className="w-1 bg-red-600 rounded-t-full animate-wave" style={{ height: `${20 + Math.random() * 60}%`, animationDelay: `${i * 0.1}s` }}></div>
+               {waveHeights.map((height, i) => (
+                 <div key={i} className="w-1 bg-red-600 rounded-t-full animate-wave" style={{ height: `${height}%`, animationDelay: `${i * 0.1}s` }}></div>
                ))}
             </div>
           </div>

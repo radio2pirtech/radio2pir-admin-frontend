@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { FaUser, FaEnvelope, FaLock } from "react-icons/fa";
+import React, { useState } from "react";
+import { useForm } from "react-hook-form";
+
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { showToast } from "@/app/lib/toast";
+import { authService } from "@/app/services/api/authService";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -15,44 +17,43 @@ import {
   Lock,
   Mail,
   User,
-  CheckCircle2
+  CheckCircle2,
+  Eye,
+  EyeOff
 } from "lucide-react";
 
 export default function RegisterPage() {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [loading, setLoading] = useState(false);
+  const { register, handleSubmit, watch, formState: { errors, isSubmitting }, reset } = useForm<{
+    name: string;
+    email: string;
+    password: string;
+    password_confirmation: string;
+  }>();
 
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-    if (!name || !email || !password || !confirmPassword) {
-      showToast.error("Please fill in all fields");
-      return;
-    }
+  const password = watch("password");
 
-    if (password !== confirmPassword) {
+  const onSubmit = async (data: { name: string; email: string; password: string; password_confirmation: string }) => {
+    if (data.password !== data.password_confirmation) {
       showToast.error("Passwords do not match");
       return;
     }
 
-    setLoading(true);
-
     try {
-      // Simulate API call
-      setTimeout(() => {
-        showToast.success("Registration request submitted! Awaiting admin approval.");
-        setLoading(false);
-        setName("");
-        setEmail("");
-        setPassword("");
-        setConfirmPassword("");
-      }, 2000);
-    } catch (error: any) {
-      showToast.error(error?.message || "Something went wrong");
-      setLoading(false);
+      await authService.register({
+        name: data.name,
+        email: data.email,
+        password: data.password,
+        password_confirmation: data.password_confirmation
+      });
+      showToast.success("Registration successful! Redirecting to login page...");
+      // Redirect to login page after successful registration
+      window.location.href = "/admin/login";
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : "Registration failed";
+      showToast.error(errorMessage);
     }
   };
 
@@ -126,8 +127,8 @@ export default function RegisterPage() {
               <p className="text-slate-500 font-medium">Fill in the details to request admin access.</p>
             </div>
 
-            <form onSubmit={handleRegister} className="space-y-5">
-              
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+
               {/* Name Field */}
               <div className="space-y-1">
                 <label className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] ml-1">Full Name</label>
@@ -137,13 +138,12 @@ export default function RegisterPage() {
                   </div>
                   <input
                     type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    {...register("name", { required: "Name is required" })}
                     placeholder="Enter your full name"
                     className="w-full bg-white border-b-2 border-slate-100 pl-12 pr-4 py-3 outline-none focus:border-emerald-600 transition-all text-slate-700 font-semibold placeholder:text-slate-300 placeholder:font-normal"
-                    required
                   />
                 </div>
+                {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name.message}</p>}
               </div>
 
               {/* Email Field */}
@@ -155,13 +155,12 @@ export default function RegisterPage() {
                   </div>
                   <input
                     type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    {...register("email", { required: "Email is required" })}
                     placeholder="admin@radio2pir.com"
                     className="w-full bg-white border-b-2 border-slate-100 pl-12 pr-4 py-3 outline-none focus:border-emerald-600 transition-all text-slate-700 font-semibold placeholder:text-slate-300 placeholder:font-normal"
-                    required
                   />
                 </div>
+                {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>}
               </div>
 
               {/* Password Fields Row */}
@@ -173,14 +172,20 @@ export default function RegisterPage() {
                       <Lock size={18} />
                     </div>
                     <input
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      type={showPassword ? "text" : "password"}
+                      {...register("password", { required: "Password is required" })}
                       placeholder="••••••••"
-                      className="w-full bg-white border-b-2 border-slate-100 pl-10 pr-4 py-3 outline-none focus:border-emerald-600 transition-all text-slate-700 font-semibold placeholder:text-slate-300"
-                      required
+                      className="w-full bg-white border-b-2 border-slate-100 pl-10 pr-12 py-3 outline-none focus:border-emerald-600 transition-all text-slate-700 font-semibold placeholder:text-slate-300"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-0 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors"
+                    >
+                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
                   </div>
+                  {errors.password && <p className="text-red-500 text-xs mt-1">{errors.password.message}</p>}
                 </div>
 
                 <div className="space-y-1">
@@ -190,24 +195,33 @@ export default function RegisterPage() {
                       <ShieldCheck size={18} />
                     </div>
                     <input
-                      type="password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      type={showConfirmPassword ? "text" : "password"}
+                      {...register("password_confirmation", {
+                        required: "The password confirmation field is required.",
+                        validate: (value) => value === password || "Passwords do not match"
+                      })}
                       placeholder="••••••••"
-                      className="w-full bg-white border-b-2 border-slate-100 pl-10 pr-4 py-3 outline-none focus:border-emerald-600 transition-all text-slate-700 font-semibold placeholder:text-slate-300"
-                      required
+                      className="w-full bg-white border-b-2 border-slate-100 pl-10 pr-12 py-3 outline-none focus:border-emerald-600 transition-all text-slate-700 font-semibold placeholder:text-slate-300"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="absolute right-0 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors"
+                    >
+                      {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
                   </div>
+                  {errors.password_confirmation && <p className="text-red-500 text-xs mt-1">{errors.password_confirmation.message}</p>}
                 </div>
               </div>
 
               {/* Submit Button */}
               <button
                 type="submit"
-                disabled={loading}
+                disabled={isSubmitting}
                 className="w-full group relative flex items-center justify-center gap-3 bg-slate-900 text-white h-[64px] rounded-2xl font-black uppercase tracking-[0.15em] text-xs hover:bg-emerald-600 transition-all active:scale-[0.98] shadow-2xl shadow-slate-200 mt-4"
               >
-                {loading ? (
+                {isSubmitting ? (
                   <AiOutlineLoading3Quarters className="animate-spin text-xl" />
                 ) : (
                   <>

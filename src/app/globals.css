@@ -12,11 +12,34 @@
   --font-mono: var(--font-geist-mono);
 }
 
-
-
+/* Main page (homepage) - Dark theme */
 body {
   background: var(--background);
   color: var(--foreground);
+}
+
+/* Admin pages - Light theme */
+[data-page="admin"] body {
+  --background: #f8fafc;
+  --foreground: #1e293b;
+}
+
+/* Apply dark theme to homepage */
+[data-page="home"] body {
+  --background: #0f172a;
+  --foreground: #f8fafc;
+}
+
+/* Override admin pages to ensure light theme */
+[data-page="admin"] body {
+  background: #f8fafc !important;
+  color: #1e293b !important;
+}
+
+/* Override homepage to ensure dark theme */
+[data-page="home"] body {
+  background: #0f172a !important;
+  color: #f8fafc !important;
 }
 
 /* Custom animations */

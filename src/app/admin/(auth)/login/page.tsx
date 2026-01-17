@@ -1,7 +1,8 @@
 "use client";
 
 import { signIn } from "next-auth/react";
-import { useState } from "react";
+import React, { useState } from "react";
+import { useForm } from "react-hook-form";
 import { FaEnvelope, FaLock } from "react-icons/fa";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { showToast } from "@/app/lib/toast";
@@ -14,27 +15,25 @@ import {
   Radio,
   Activity,
   Lock,
-  Mail
+  Mail,
+  Eye,
+  EyeOff
 } from "lucide-react";
 
 export default function LoginPage() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<{
+    email: string;
+    password: string;
+  }>();
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email || !password) {
-      showToast.error("Please enter email and password");
-      return;
-    }
+  const [showPassword, setShowPassword] = useState(false);
 
-    setLoading(true);
+  const onSubmit = async (data: { email: string; password: string }) => {
     try {
       const result = await signIn("credentials", {
         redirect: false,
-        email,
-        password,
+        email: data.email,
+        password: data.password,
       });
 
       if (result?.error) {
@@ -58,8 +57,6 @@ export default function LoginPage() {
     } catch (error: any) {
       console.error("Login error:", error);
       showToast.error("Network error - please check your connection and try again");
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -145,7 +142,7 @@ export default function LoginPage() {
               <p className="text-slate-500 font-medium">Please enter your verified credentials.</p>
             </div>
 
-            <form onSubmit={handleLogin} className="space-y-6">
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
               {/* Email Field */}
               <div className="space-y-2">
                 <label className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] ml-1">Work Email</label>
@@ -155,13 +152,12 @@ export default function LoginPage() {
                   </div>
                   <input
                     type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    {...register("email", { required: "Email is required" })}
                     placeholder="name@radio2pir.com"
                     className="w-full bg-white border-b-2 border-slate-100 pl-12 pr-4 py-4 outline-none focus:border-indigo-600 transition-all text-slate-700 font-semibold placeholder:text-slate-300 placeholder:font-normal"
-                    required
                   />
                 </div>
+                {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>}
               </div>
 
               {/* Password Field */}
@@ -175,14 +171,20 @@ export default function LoginPage() {
                     <Lock size={20} />
                   </div>
                   <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    type={showPassword ? "text" : "password"}
+                    {...register("password", { required: "Password is required" })}
                     placeholder="••••••••••••"
-                    className="w-full bg-white border-b-2 border-slate-100 pl-12 pr-4 py-4 outline-none focus:border-indigo-600 transition-all text-slate-700 font-semibold placeholder:text-slate-300"
-                    required
+                    className="w-full bg-white border-b-2 border-slate-100 pl-12 pr-12 py-4 outline-none focus:border-indigo-600 transition-all text-slate-700 font-semibold placeholder:text-slate-300"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-0 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors"
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
                 </div>
+                {errors.password && <p className="text-red-500 text-xs mt-1">{errors.password.message}</p>}
               </div>
 
               {/* Remember Me */}
@@ -194,10 +196,10 @@ export default function LoginPage() {
               {/* Submit Button */}
               <button
                 type="submit"
-                disabled={loading}
+                disabled={isSubmitting}
                 className="w-full group relative flex items-center justify-center gap-3 bg-slate-900 text-white h-[64px] rounded-2xl font-black uppercase tracking-[0.15em] text-xs hover:bg-indigo-600 transition-all active:scale-[0.98] shadow-2xl shadow-slate-200"
               >
-                {loading ? (
+                {isSubmitting ? (
                   <AiOutlineLoading3Quarters className="animate-spin text-xl" />
                 ) : (
                   <>

@@ -51,33 +51,18 @@ export const authOptions: NextAuthOptions = {
           throw new Error("Email and password are required");
         }
 
-        try {
-          // Development mode: allow demo login or any credentials
-          if (process.env.NODE_ENV === 'development') {
-            if (credentials.email === 'admin@radio2pir.com' && credentials.password === 'admin123') {
-              return {
-                id: 'demo-user-1',
-                name: 'Admin User',
-                email: 'admin@radio2pir.com',
-                token: 'demo-jwt-token-12345'
-              };
-            }
-            // Allow any credentials in development
-            return {
-              id: `user-${Date.now()}`,
-              name: credentials.email.split('@')[0],
-              email: credentials.email,
-              token: `dev-token-${Date.now()}`
-            };
-          }
 
+        try {
           // Production: use actual backend
           const data = await authService.login({
             email: credentials.email,
             password: credentials.password,
           });
 
+          console.log('Auth service response:', data); // Debug log
+
           if (!data?.token || !data.user) {
+            console.error('Invalid response structure:', { token: data?.token, user: data?.user });
             throw new Error("Invalid login response from server");
           }
 

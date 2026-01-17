@@ -6,25 +6,27 @@ import { Save, RefreshCw, Eye, Upload, Trash2, Plus, Globe, Link2, Image as Imag
 import PageHeader from "@/app/components/PageHeader";
 import FormField from "@/app/components/FormField";
 import QuillEditor from "@/app/components/QuillEditor";
+import { aboutService } from "@/app/services/api/aboutService";
+import { ApiAbout, SocialLink, AboutData } from "@/app/types/about";
 
-interface AboutData {
+// Custom interfaces for the edit page
+interface EditAboutData {
   id?: string;
   title: string;
   content: string;
-  featuredImage?: string;
+  aboutImage?: string;
+  logo?: string;
 }
 
-interface SocialLink {
-  id?: string;
-  platform: string;
-  url: string;
-  logo?: File | string;
-}
-
-interface ContactInfo {
+interface EditContactInfo {
   address: string;
   mobile: string;
   email: string;
+  officeTime: string;
+  experience: string;
+  satisfaction: string;
+  rating: string;
+  response: string;
   socialLinks: SocialLink[];
 }
 
@@ -32,18 +34,31 @@ export default function AboutPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [formData, setFormData] = useState<AboutData>({
+  const [formData, setFormData] = useState<EditAboutData>({
     title: "",
     content: "",
-    featuredImage: "",
+    aboutImage: "",
+    logo: "",
   });
-  const [contactInfo, setContactInfo] = useState<ContactInfo>({
+  const [contactInfo, setContactInfo] = useState<EditContactInfo>({
     address: "",
     mobile: "",
     email: "",
+    officeTime: "",
+    experience: "",
+    satisfaction: "",
+    rating: "",
+    response: "",
     socialLinks: [],
   });
+
+  // Helper function to safely convert to string
+  const safeString = (value: any): string => {
+    if (value === null || value === undefined) return "";
+    return String(value);
+  };
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [selectedLogo, setSelectedLogo] = useState<File | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [successMessage, setSuccessMessage] = useState("");
 
@@ -55,34 +70,28 @@ export default function AboutPage() {
   const loadAboutData = async () => {
     try {
       setLoading(true);
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      const response: ApiAbout = await aboutService.index();
 
-      // Mock existing data
-      const mockData: AboutData = {
-        id: "1",
-        title: "About Radio 2PIR",
-        content: "Radio 2PIR is a leading radio broadcasting company...",
-        featuredImage: "/images/about-hero.jpg",
-      };
+      setFormData({
+        id: response.id?.toString(),
+        title: response.title,
+        content: response.content,
+        aboutImage: response.about_image,
+        logo: response.logo,
+      });
 
-      const mockSocialLinks: SocialLink[] = [
-        {
-          id: "1",
-          platform: "Facebook",
-          url: "https://facebook.com/radio2pir",
-        },
-        {
-          id: "2",
-          platform: "Twitter",
-          url: "https://twitter.com/radio2pir",
-        },
-      ];
-
-      setFormData(mockData);
-      setContactInfo(prev => ({
-        ...prev,
-        socialLinks: mockSocialLinks
-      }));
+      // Parse email and mobile as strings from API
+      setContactInfo({
+        address: safeString(response.address),
+        mobile: safeString(response.mobile),
+        email: safeString(response.email),
+        officeTime: safeString(response.office_time),
+        experience: safeString(response.experience),
+        satisfaction: safeString(response.satisfaction),
+        rating: safeString(response.rating),
+        response: safeString(response.response),
+        socialLinks: response.social_links || [],
+      });
 
     } catch (error) {
       console.error("Error loading about data:", error);
@@ -103,24 +112,27 @@ export default function AboutPage() {
       newErrors.content = "Content is required";
     }
 
-    if (formData.content.trim().length < 50) {
-      newErrors.content = "Content must be at least 50 characters";
-    }
+    // if (formData.content.trim().length < 50) {
+    //   newErrors.content = "Content must be at least 50 characters";
+    // }
 
     // Validate contact information
-    if (!contactInfo.address.trim()) {
+    const addressStr = safeString(contactInfo.address);
+    if (!addressStr.trim()) {
       newErrors.address = "Address is required";
     }
 
-    if (!contactInfo.mobile.trim()) {
+    const mobileStr = safeString(contactInfo.mobile);
+    if (!mobileStr.trim()) {
       newErrors.mobile = "Mobile number is required";
-    } else if (!/^\+?[0-9]{10,15}$/.test(contactInfo.mobile)) {
+    } else if (!/^\+?[0-9]{10,15}$/.test(mobileStr)) {
       newErrors.mobile = "Please enter a valid mobile number";
     }
 
-    if (!contactInfo.email.trim()) {
+    const emailStr = safeString(contactInfo.email);
+    if (!emailStr.trim()) {
       newErrors.email = "Email is required";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactInfo.email)) {
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailStr)) {
       newErrors.email = "Please enter a valid email address";
     }
 
@@ -148,11 +160,12 @@ export default function AboutPage() {
       }
     };
 
-  const handleContactInputChange = (field: keyof ContactInfo) =>
+  const handleContactInputChange = (field: 'mobile' | 'email' | 'officeTime' | 'experience' | 'satisfaction' | 'rating' | 'response') =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      const value = e.target.value;
       setContactInfo(prev => ({
         ...prev,
-        [field]: e.target.value
+        [field]: value
       }));
       if (errors[field]) {
         setErrors(prev => ({ ...prev, [field]: "" }));
@@ -175,11 +188,27 @@ export default function AboutPage() {
     }
   };
 
+  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith('image/')) {
+        setErrors({ logo: "Please select a valid image file" });
+        return;
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        setErrors({ logo: "Logo size must be less than 2MB" });
+        return;
+      }
+      setSelectedLogo(file);
+      setErrors(prev => ({ ...prev, logo: "" }));
+    }
+  };
+
   const handleSocialUrlChange = (index: number) =>
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const updatedLinks = [...contactInfo.socialLinks];
       const url = e.target.value;
-      
+
       // Extract platform name from URL
       let platform = "";
       try {
@@ -197,7 +226,7 @@ export default function AboutPage() {
         platform: platform || updatedLinks[index].platform
       };
       setContactInfo(prev => ({ ...prev, socialLinks: updatedLinks }));
-      
+
       if (errors[`social_${index}_url`]) {
         setErrors(prev => ({ ...prev, [`social_${index}_url`]: "" }));
       }
@@ -222,12 +251,12 @@ export default function AboutPage() {
           logo: file
         };
         setContactInfo(prev => ({ ...prev, socialLinks: updatedLinks }));
-        
+
         setErrors(prev => ({ ...prev, [`social_${index}_logo`]: "" }));
       }
     };
 
-  const addSocialLink = () => { 
+  const addSocialLink = () => {
     setContactInfo(prev => ({
       ...prev,
       socialLinks: [...prev.socialLinks, { url: "", platform: "" }]
@@ -263,13 +292,19 @@ export default function AboutPage() {
       submitData.append("content", formData.content);
 
       // Add contact information
-      submitData.append("address", contactInfo.address);
-      submitData.append("mobile", contactInfo.mobile);
-      submitData.append("email", contactInfo.email);
+      submitData.append("address", safeString(contactInfo.address));
+      submitData.append("mobile", safeString(contactInfo.mobile));
+      submitData.append("email", safeString(contactInfo.email));
+      submitData.append("office_time", safeString(contactInfo.officeTime));
+      submitData.append("experience", safeString(contactInfo.experience));
+      submitData.append("satisfaction", safeString(contactInfo.satisfaction));
+      submitData.append("rating", safeString(contactInfo.rating));
+      submitData.append("response", safeString(contactInfo.response));
 
-      // Add social links
+      // Add social links in array format
       contactInfo.socialLinks.forEach((link, index) => {
         submitData.append(`social_links[${index}][url]`, link.url);
+        submitData.append(`social_links[${index}][platform]`, link.platform || '');
         if (link.logo instanceof File) {
           submitData.append(`social_links[${index}][logo]`, link.logo);
         }
@@ -277,13 +312,18 @@ export default function AboutPage() {
 
       // Add image if selected
       if (selectedImage) {
-        submitData.append("featuredImage", selectedImage);
+        submitData.append("about_image", selectedImage);
       }
 
-      // TODO: Replace with actual API call
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      // Add logo if selected
+      if (selectedLogo) {
+        submitData.append("logo", selectedLogo);
+      }
+
+      await aboutService.update(submitData);
 
       setSuccessMessage("About page and contact information updated successfully!");
+      router.push("/admin/about");
       setTimeout(() => setSuccessMessage(""), 3000);
 
     } catch (error) {
@@ -312,18 +352,10 @@ export default function AboutPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
       <PageHeader
-        title="About"
-        backButtonAction={() => router.push("/admin/dashboard")}
+        title="About Page"
+        className=""
+        backButtonAction={() => router.push("/admin/about")}
       >
-        <div className="flex items-center gap-3">
-          <button
-            onClick={handlePreview}
-            className="flex items-center gap-2 px-4 py-2.5 text-slate-700 hover:text-slate-900 hover:bg-white/50 rounded-xl transition-all duration-200 border border-slate-200 hover:border-slate-300 hover:shadow-sm"
-          >
-            <Eye size={18} />
-            Preview
-          </button>
-        </div>
       </PageHeader>
 
       {/* Main Content */}
@@ -346,21 +378,6 @@ export default function AboutPage() {
         )}
 
         {/* General Error */}
-        {errors.general && (
-          <div className="mb-8 p-6 bg-gradient-to-r from-red-50 to-rose-50 border border-red-200 rounded-2xl shadow-sm">
-            <div className="flex items-center gap-4">
-              <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
-                <svg className="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </div>
-              <div>
-                <p className="text-red-800 font-semibold">{errors.general}</p>
-                <p className="text-red-600 text-sm">Please check your connection and try again.</p>
-              </div>
-            </div>
-          </div>
-        )}
 
         <div className="bg-white/80 backdrop-blur-sm rounded-3xl border border-slate-200/80 shadow-xl overflow-hidden">
           {/* Header */}
@@ -393,7 +410,7 @@ export default function AboutPage() {
                   <p className="text-slate-600 text-sm">Update your company's contact details</p>
                 </div>
               </div>
-              
+
               <div className="space-y-6">
                 <FormField
                   label="Company Address"
@@ -425,7 +442,7 @@ export default function AboutPage() {
                       type="tel"
                       value={contactInfo.mobile}
                       onChange={handleContactInputChange('mobile')}
-                      className="w-full px-4 py-3 bg-white/80 border border-slate-300/80 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-100 placeholder:text-slate-400 transition-all duration-200"
+                      className="w-full px-4 py-3 bg-white/80 border border-slate-300/80 rounded-xl focus:border-blue-500  focus:ring-blue-100 placeholder:text-slate-400 transition-all duration-200"
                       placeholder="+91 9876543210"
                     />
                   </FormField>
@@ -441,11 +458,90 @@ export default function AboutPage() {
                       type="email"
                       value={contactInfo.email}
                       onChange={handleContactInputChange('email')}
-                      className="w-full px-4 py-3 bg-white/80 border border-slate-300/80 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-100 placeholder:text-slate-400 transition-all duration-200"
+                      className="w-full px-4 py-3 bg-white/80 border border-slate-300/80 rounded-xl focus:border-blue-500  focus:ring-blue-100 placeholder:text-slate-400 transition-all duration-200"
                       placeholder="contact@radio2pir.com"
                     />
                   </FormField>
                 </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  <FormField
+                    label="Office Time"
+                    htmlFor="officeTime"
+                    error={errors.officeTime}
+                  >
+                    <input
+                      id="officeTime"
+                      type="text"
+                      value={contactInfo.officeTime}
+                      onChange={handleContactInputChange('officeTime')}
+                      className="w-full px-4 py-3 bg-white/80 border border-slate-300/80 rounded-xl focus:border-blue-500  focus:ring-blue-100 placeholder:text-slate-400 transition-all duration-200"
+                      placeholder="Mon-Fri 9AM-6PM"
+                    />
+                  </FormField>
+
+                  <FormField
+                    label="Experience"
+                    htmlFor="experience"
+                    error={errors.experience}
+                  >
+                    <input
+                      id="experience"
+                      type="text"
+                      value={contactInfo.experience}
+                      onChange={handleContactInputChange('experience')}
+                      className="w-full px-4 py-3 bg-white/80 border border-slate-300/80 rounded-xl focus:border-blue-500  focus:ring-blue-100 placeholder:text-slate-400 transition-all duration-200"
+                      placeholder="10+ years"
+                    />
+                  </FormField>
+
+                  <FormField
+                    label="Satisfaction"
+                    htmlFor="satisfaction"
+                    error={errors.satisfaction}
+                  >
+                    <input
+                      id="satisfaction"
+                      type="text"
+                      value={contactInfo.satisfaction}
+                      onChange={handleContactInputChange('satisfaction')}
+                      className="w-full px-4 py-3 bg-white/80 border border-slate-300/80 rounded-xl focus:border-blue-500  focus:ring-blue-100 placeholder:text-slate-400 transition-all duration-200"
+                      placeholder="98%"
+                    />
+                  </FormField>
+
+                  <FormField
+                    label="Rating"
+                    htmlFor="rating"
+                    error={errors.rating}
+                  >
+                    <input
+                      id="rating"
+                      type="text"
+                      value={contactInfo.rating}
+                      onChange={handleContactInputChange('rating')}
+                      className="w-full px-4 py-3 bg-white/80 border border-slate-300/80 rounded-xl focus:border-blue-500  focus:ring-blue-100 placeholder:text-slate-400 transition-all duration-200"
+                      placeholder="4.8/5"
+                    />
+                  </FormField>
+
+                  <FormField
+                    label="Response"
+                    htmlFor="response"
+                    error={errors.response}
+                  >
+                    <input
+                      id="response"
+                      type="text"
+                      value={contactInfo.response}
+                      onChange={handleContactInputChange('response')}
+                      className="w-full px-4 py-3 bg-white/80 border border-slate-300/80 rounded-xl focus:border-blue-500  focus:ring-blue-100 placeholder:text-slate-400 transition-all duration-200"
+                      placeholder="< 24 hours"
+                    />
+                  </FormField>
+                </div>
+
+
 
                 {/* Logo Upload Section */}
                 <div className="border-t border-slate-200/80 pt-6">
@@ -466,7 +562,10 @@ export default function AboutPage() {
                           Logo Image
                         </label>
                         <div className="flex items-center gap-4">
-                          <label className="flex items-center gap-3 px-4 py-3 border-2 border-dashed border-slate-300/60 rounded-lg bg-slate-50/50 hover:bg-slate-50 hover:border-slate-400/60 transition-all duration-200 cursor-pointer">
+                          <label
+                            htmlFor="companyLogo"
+                            className="flex items-center gap-3 px-4 py-3 border-2 border-dashed border-slate-300/60 rounded-lg bg-slate-50/50 hover:bg-slate-50 hover:border-slate-400/60 transition-all duration-200 cursor-pointer"
+                          >
                             <Upload className="w-5 h-5 text-slate-500" />
                             <span className="text-sm text-slate-600 font-medium">Choose File</span>
                           </label>
@@ -476,32 +575,40 @@ export default function AboutPage() {
                           id="companyLogo"
                           type="file"
                           accept="image/*"
-                          onChange={handleImageChange}
+                          onChange={handleLogoChange}
                           className="hidden"
                         />
 
-                        {selectedImage && (
+                        {(selectedLogo || formData.logo) && (
                           <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
                             <img
-                              src={URL.createObjectURL(selectedImage)}
+                              src={selectedLogo ? URL.createObjectURL(selectedLogo) : formData.logo}
                               alt="Company logo preview"
                               className="w-12 h-12 object-contain rounded border border-slate-200 p-1 bg-white"
+                              onError={(e) => {
+                                e.currentTarget.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="%23f3f4f6"><rect width="100" height="100"/></svg>';
+                              }}
                             />
                             <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium text-slate-900 truncate">
-                                {selectedImage.name}
+                              <p className="text-sm font-medium text-slate-900 break-words">
+                                {selectedLogo ? `New: ${selectedLogo.name}` : "Current company logo"}
                               </p>
                               <p className="text-xs text-slate-500">
-                                {(selectedImage.size / 1024 / 1024).toFixed(2)} MB
+                                {selectedLogo
+                                  ? `${(selectedLogo.size / 1024 / 1024).toFixed(2)} MB`
+                                  : "Existing logo from server"
+                                }
                               </p>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => setSelectedImage(null)}
-                              className="px-2 py-1 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors duration-200 text-xs font-medium"
-                            >
-                              Remove
-                            </button>
+                            {selectedLogo && (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedLogo(null)}
+                                className="px-2 py-1 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors duration-200 text-xs font-medium"
+                              >
+                                Remove New
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -522,7 +629,7 @@ export default function AboutPage() {
                     <button
                       type="button"
                       onClick={addSocialLink}
-                      className="ml-auto flex items-center gap-2 px-3 py-2 bg-gradient-to-r from-purple-600 to-purple-700 text-white rounded-lg hover:shadow-md transition-all duration-200 hover:scale-[1.02] font-medium text-sm"
+                      className="ml-auto flex items-center gap-2 px-3 py-2 bg-black from-purple-600 to-purple-700 text-white rounded-lg hover:shadow-md transition-all duration-200 hover:scale-[1.02] font-medium text-sm"
                     >
                       <Plus size={16} />
                       Add Link
@@ -556,7 +663,7 @@ export default function AboutPage() {
                               </div>
                               <div>
                                 <p className="text-sm font-semibold text-slate-900">{link.platform || 'Social Link'}</p>
-                                <p className="text-xs text-slate-500 truncate max-w-xs">{link.url || 'No URL provided'}</p>
+                                <p className="text-xs text-slate-500 break-words max-w-xs">{link.url || 'No URL provided'}</p>
                               </div>
                             </div>
                             <button
@@ -588,43 +695,47 @@ export default function AboutPage() {
                             </FormField>
 
                             {/* Logo Upload */}
-                            <div>
-                              <label className="block text-xs font-medium text-slate-700 mb-2">
-                                Custom Logo (Optional)
-                              </label>
-                              {link.logo ? (
-                                <div className="flex items-center gap-3 p-2 bg-slate-50 rounded-lg border border-slate-200">
-                                  <img
-                                    src={link.logo instanceof File ? URL.createObjectURL(link.logo) : link.logo}
-                                    alt={`${link.platform} logo`}
-                                    className="w-8 h-8 object-contain rounded border border-slate-200 p-1 bg-white"
-                                  />
-                                  <div className="flex-1 min-w-0">
-                                    <p className="text-xs font-medium text-slate-900 truncate">
-                                      {link.logo instanceof File ? link.logo.name : "Custom logo"}
-                                    </p>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => removeSocialLogo(index)}
-                                    className="px-2 py-1 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors duration-200 text-xs font-medium"
-                                  >
-                                    Remove
-                                  </button>
-                                </div>
-                              ) : (
-                                <label className="flex items-center gap-3 px-3 py-2 border-2 border-dashed border-slate-300/60 rounded-lg bg-slate-50/50 hover:bg-slate-50 hover:border-slate-400/60 transition-all duration-200 cursor-pointer">
-                                  <Upload className="w-4 h-4 text-slate-500" />
-                                  <span className="text-sm text-slate-600 font-medium">Choose Logo</span>
+                              {/* <div>
+                                <label className="block text-xs font-medium text-slate-700 mb-2">
+                                  Custom Logo (Optional)
                                 </label>
-                              )}
-                              <input
-                                type="file"
-                                accept="image/*"
-                                onChange={handleSocialLogoChange(index)}
-                                className="hidden"
-                              />
-                            </div>
+                                {link.logo ? (
+                                  <div className="flex items-center gap-3 p-2 bg-slate-50 rounded-lg border border-slate-200">
+                                    <img
+                                      src={link.logo instanceof File ? URL.createObjectURL(link.logo) : link.logo}
+                                      alt={`${link.platform} logo`}
+                                      className="w-8 h-8 object-contain rounded border border-slate-200 p-1 bg-white"
+                                    />
+                                    <div className="flex-1 min-w-0">
+                                      <p className="text-xs font-medium text-slate-900 break-words">
+                                        {link.logo instanceof File ? link.logo.name : "Custom logo"}
+                                      </p>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => removeSocialLogo(index)}
+                                      className="px-2 py-1 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors duration-200 text-xs font-medium"
+                                    >
+                                      Remove
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <label
+                                    htmlFor={`socialLogo_${index}`}
+                                    className="flex items-center gap-3 px-3 py-2 border-2 border-dashed border-slate-300/60 rounded-lg bg-slate-50/50 hover:bg-slate-50 hover:border-slate-400/60 transition-all duration-200 cursor-pointer"
+                                  >
+                                    <Upload className="w-4 h-4 text-slate-500" />
+                                    <span className="text-sm text-slate-600 font-medium">Choose Logo</span>
+                                  </label>
+                                )}
+                                <input
+                                  id={`socialLogo_${index}`}
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={handleSocialLogoChange(index)}
+                                  className="hidden"
+                                />
+                              </div> */}
                           </div>
                         </div>
                       ))}
@@ -644,7 +755,7 @@ export default function AboutPage() {
                 </div>
                 <div>
                   <h2 className="text-2xl font-bold text-slate-900">About Content</h2>
-                  <p className="text-slate-600 text-sm">Edit your company's story and featured image</p>
+                  <p className="text-slate-600 text-sm">Edit your company's story and about image</p>
                 </div>
               </div>
 
@@ -660,7 +771,7 @@ export default function AboutPage() {
                     type="text"
                     value={formData.title}
                     onChange={handleInputChange('title')}
-                    className="w-full px-4 py-3 bg-white/80 border border-slate-300/80 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-100 placeholder:text-slate-400 transition-all duration-200 text-lg font-semibold"
+                    className="w-full px-4 py-3 bg-white/80 border border-slate-300/80 rounded-xl focus:border-blue-500  focus:ring-blue-100 placeholder:text-slate-400 transition-all duration-200 text-lg font-semibold"
                     placeholder="Enter the main title for your about page"
                   />
                 </FormField>
@@ -686,88 +797,94 @@ export default function AboutPage() {
                 </div>
 
                 <div className="bg-white rounded-lg border border-gray-200 p-4">
-  <FormField
-    label="Featured Image"
-    htmlFor="featuredImage"
-    error={errors.image}
-  >
-    <div className="space-y-4">
-      {/* Upload Area */}
-      <label 
-        htmlFor="featuredImage"
-        className="flex flex-col items-center justify-center gap-3 p-6 border-2 border-dashed border-gray-300 rounded-lg bg-gray-50 cursor-pointer hover:bg-gray-100 hover:border-gray-400 transition-colors duration-200"
-      >
-        <div className="w-12 h-12 bg-blue-50 rounded-full flex items-center justify-center">
-          <Upload className="w-6 h-6 text-blue-500" />
-        </div>
-        <div className="text-center">
-          <p className="text-gray-900 font-medium">Click to upload featured image</p>
-          <p className="text-xs text-gray-500 mt-1">PNG, JPG up to 5MB</p>
-        </div>
-      </label>
-      
-      <input
-        id="featuredImage"
-        type="file"
-        accept="image/*"
-        onChange={handleImageChange}
-        className="hidden"
-      />
+                  <FormField
+                    label="about Image"
+                    htmlFor="aboutImage"
+                    error={errors.image}
+                  >
+                    <div className="space-y-4">
+                      {/* Upload Area */}
+                      <label
+                        htmlFor="aboutImage"
+                        className="flex flex-col items-center justify-center gap-3 p-6 border-2 border-dashed border-gray-300 rounded-lg bg-gray-50 cursor-pointer hover:bg-gray-100 hover:border-gray-400 transition-colors duration-200"
+                      >
+                        <div className="w-12 h-12 bg-blue-50 rounded-full flex items-center justify-center">
+                          <Upload className="w-6 h-6 text-blue-500" />
+                        </div>
+                        <div className="text-center">
+                          <p className="text-gray-900 font-medium">Click to upload about image</p>
+                          <p className="text-xs text-gray-500 mt-1">PNG, JPG up to 5MB</p>
+                        </div>
+                      </label>
 
-      {/* Image Preview */}
-      {(selectedImage) && (
-        <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
-          <div className="flex flex-col sm:flex-row gap-4">
-            {/* Image Thumbnail */}
-            <div className="w-full sm:w-32 h-24 bg-white rounded border border-gray-300 overflow-hidden flex-shrink-0">
-              <img
-                src={selectedImage ? URL.createObjectURL(selectedImage) : formData.featuredImage}
-                alt="Featured image preview"
-                className="w-full h-full object-cover"
-                onError={(e) => {
-                  e.currentTarget.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="%23f3f4f6"><rect width="100" height="100"/></svg>';
-                }}
-              />
-            </div>
-            
-            {/* Image Info and Actions */}
-            <div className="flex-1 min-w-0">
-              <p className="font-medium text-gray-800 mb-1 truncate">
-                {selectedImage ? selectedImage.name : "Current featured image"}
-              </p>
-              
-              {selectedImage && (
-                <p className="text-sm text-gray-500 mb-3">
-                  {(selectedImage.size / 1024 / 1024).toFixed(2)} MB • {selectedImage.type.split('/')[1].toUpperCase()}
-                </p>
-              )}
-              
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedImage(null)}
-                  className="px-3 py-1.5 text-sm text-red-600 hover:text-red-800 hover:bg-red-50 rounded border border-red-200 transition-colors duration-200"
-                >
-                  Remove
-                </button>
-                
-                <label className="px-3 py-1.5 text-sm text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded border border-gray-300 cursor-pointer transition-colors duration-200">
-                  Change Image
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageChange}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  </FormField>
-</div>
+                      <input
+                        id="aboutImage"
+                        type="file"
+                        accept="image/*"
+                        onChange={handleImageChange}
+                        className="hidden"
+                      />
+
+                      {/* Image Preview */}
+                      {(selectedImage || formData.aboutImage) && (
+                        <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                          <div className="flex flex-col sm:flex-row gap-4">
+                            {/* Image Thumbnail */}
+                            <div className="w-full sm:w-32 h-24 bg-white rounded border border-gray-300 overflow-hidden flex-shrink-0">
+                              <img
+                                src={selectedImage ? URL.createObjectURL(selectedImage) : formData.aboutImage}
+                                alt="about image preview"
+                                className="w-full h-full object-cover"
+                                onError={(e) => {
+                                  e.currentTarget.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="%23f3f4f6"><rect width="100" height="100"/></svg>';
+                                }}
+                              />
+                            </div>
+
+                            {/* Image Info and Actions */}
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium text-gray-800 mb-1 break-words">
+                                {selectedImage ? `New: ${selectedImage.name}` : "Current about image"}
+                              </p>
+
+                              {selectedImage ? (
+                                <p className="text-sm text-gray-500 mb-3">
+                                  {(selectedImage.size / 1024 / 1024).toFixed(2)} MB • {selectedImage.type.split('/')[1].toUpperCase()}
+                                </p>
+                              ) : (
+                                <p className="text-sm text-gray-500 mb-3">
+                                  Existing image from server
+                                </p>
+                              )}
+
+                              <div className="flex gap-2">
+                                {selectedImage && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedImage(null)}
+                                    className="px-3 py-1.5 text-sm text-red-600 hover:text-red-800 hover:bg-red-50 rounded border border-red-200 transition-colors duration-200"
+                                  >
+                                    Remove New
+                                  </button>
+                                )}
+
+                                <label className="px-3 py-1.5 text-sm text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded border border-gray-300 cursor-pointer transition-colors duration-200">
+                                  {selectedImage ? 'Change' : 'Upload New'}
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={handleImageChange}
+                                    className="hidden"
+                                  />
+                                </label>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </FormField>
+                </div>
               </div>
             </div>
 
@@ -787,10 +904,10 @@ export default function AboutPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex items-center gap-3 px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 hover:scale-[1.02] font-bold"
+                  className="flex items-center gap-3 px-8 py-3 bg-black text-white rounded-xl hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 hover:scale-[1.02] font-bold"
                 >
                   <Save size={20} />
-                  {saving ? "Saving..." : "Save All Changes"}
+                  {saving ? "Saving..." : "Save"}
                 </button>
               </div>
             </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Upload, Trash2, X } from "lucide-react";
+import { Upload, Trash2 } from "lucide-react";
 
 interface UploadedImage {
   id: string;
@@ -20,6 +20,7 @@ interface ImageUploadProps {
   onImagesChange: (images: UploadedImage[]) => void;
   initialImages?: UploadedImage[];
   className?: string;
+  id?: string;
 }
 
 export default function ImageUpload({
@@ -30,7 +31,8 @@ export default function ImageUpload({
   maxFiles,
   onImagesChange,
   initialImages = [],
-  className = ""
+  className = "",
+  id
 }: ImageUploadProps) {
   const [uploadedImages, setUploadedImages] = useState<UploadedImage[]>(initialImages);
   const [dragOver, setDragOver] = useState(false);
@@ -126,10 +128,10 @@ export default function ImageUpload({
             }
           }}
           className="hidden"
-          id={`file-upload-${label.replace(/\s+/g, '-').toLowerCase()}`}
+          id={id || `file-upload-${label.replace(/\s+/g, '-').toLowerCase()}`}
         />
         <label
-          htmlFor={`file-upload-${label.replace(/\s+/g, '-').toLowerCase()}`}
+          htmlFor={id || `file-upload-${label.replace(/\s+/g, '-').toLowerCase()}`}
           className="cursor-pointer block"
         >
           <Upload size={32} className="mx-auto mb-4 text-slate-400" />
@@ -167,7 +169,7 @@ export default function ImageUpload({
                 </div>
 
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-slate-700 truncate">
+                  <p className="text-sm font-medium text-slate-700 break-words w-full">
                     {image.name}
                   </p>
                   <p className="text-xs text-slate-500">

@@ -25,7 +25,7 @@ export function Header() {
         <Search className="absolute left-3 top-2.5 text-gray-400" size={18} />
         <input
           placeholder="Search..."
-          className="w-full bg-gray-50 border border-gray-300 rounded-lg pl-10 pr-3 py-2 text-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+          className="w-full bg-gray-50 border border-gray-300 rounded-lg pl-10 pr-3 py-2 text-sm text-gray-900 placeholder-gray-500 focus:outline-none  focus:ring-purple-500 focus:border-transparent"
         />
       </div>
 
@@ -52,7 +52,7 @@ export function Header() {
           </button>
 
           {showProfileMenu && (
-            <div className="absolute right-0 mt-2 w-48 bg-white border border-gray-200 rounded-lg shadow-lg z-50">
+            <div className="absolute right-0 mt-2 w-48 bg-white border border-gray-200 rounded-lg shadow-lg z-1000">
               <div className="p-3 border-b border-gray-200">
                 <p className="text-gray-900 font-medium">{session?.user?.name}</p>
                 <p className="text-gray-600 text-sm">{session?.user?.email}</p>
